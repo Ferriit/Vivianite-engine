@@ -531,7 +531,7 @@ namespace vivianite {
 
                 void thread_loop();
 
-                std::function<void()> get_next_task(bool multi_threaded);
+                std::vector<std::function<void()>> get_next_tasks(bool multi_threaded);
         };
     };
 

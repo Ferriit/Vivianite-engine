@@ -9,8 +9,8 @@ GL_VERSION := 4.6
 default: runtime
 
 runtime: glad
-	cmake -B build -G Ninja
-	cmake --build build
+	cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
+	cmake --build build --parallel
 
 runtime_dbg: glad clean
 	cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug

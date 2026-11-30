@@ -144,10 +144,14 @@ bool create_windows(mu_Context* ctx) {
     if (mu_begin_window(ctx, "Console",
             mu_rect(HIERARCHY_WIDTH, PLAY_BAR_HEIGHT,
                 width - HIERARCHY_WIDTH - INSPECTOR_WIDTH, height - PLAY_BAR_HEIGHT - ASSET_MANAGER_HEIGHT))) {
+
         mu_layout_row(ctx, 1, (int[]) { -1 }, 0);
         mu_text(ctx, console_text.c_str());
 
         mu_end_window(ctx);
+    }
+    if (c_win) {
+        c_win->scroll.y = c_win->content_size.y;
     }
 
     return true;
@@ -333,6 +337,7 @@ int main() {
     FT_Done_FreeType(ft);
     SDL_GL_DestroyContext(glctx);
     SDL_DestroyWindow(window);
+
     SDL_Quit();
     return 0;
 }

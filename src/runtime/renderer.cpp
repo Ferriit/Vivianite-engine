@@ -800,6 +800,7 @@ namespace vivianite {
     }
 
     void renderer::render_update() {
+        glfwPollEvents();
         this->shutdown = glfwWindowShouldClose(this->window);
             
         this->time = glfwGetTime();

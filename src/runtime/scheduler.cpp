@@ -33,10 +33,11 @@ namespace Scheduler {
         tasks.push_back(std::move(tsk));
     }
 
-    std::function<void()> Scheduler::get_next_task(bool multi_threaded) {
+    std::vector<std::function<void()>> Scheduler::get_next_tasks(bool multi_threaded) {
         std::lock_guard<std::mutex> lock(tasks_mutex);
 
         timestamp now = Time().get_time();
+        std::vector<std::function<void()>> callbacks;
 
         for (Task& tsk : tasks) {
             if (tsk.multi_threaded != multi_threaded)
@@ -52,10 +53,10 @@ namespace Scheduler {
             else
                 tsk.next_run = -1;
 
-            return tsk.callback;
+            callbacks.push_back(tsk.callback);
         }
 
-        return {};
+        return callbacks;
     }
 
     void Scheduler::main_loop() {
@@ -64,10 +65,12 @@ namespace Scheduler {
         });
 
         while (running) {
-            auto callback = get_next_task(false);
+            auto callbacks = get_next_tasks(false);
 
-            if (callback)
-                callback();
+            for (const auto& callback : callbacks) {
+                if (callback)
+                    callback();
+            }
         }
 
         t_loop.join();
@@ -75,10 +78,12 @@ namespace Scheduler {
 
     void Scheduler::thread_loop() {
         while (running) {
-            auto callback = get_next_task(true);
+            auto callbacks = get_next_tasks(true);
 
-            if (callback)
-                callback();
+            for (const auto& callback : callbacks) {
+                if (callback)
+                    callback();
+            }
         }
     }
 };
