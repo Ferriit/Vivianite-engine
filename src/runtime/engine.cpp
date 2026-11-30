@@ -1,10 +1,14 @@
 #include "include.hpp"
+#include <atomic>
+#include <thread>
 #define PI 3.14159265f
 
 vivianite::timestamp elapsed_time = 0;
 vivianite::timestamp start_time = 0;
 
 int frame_count = 0;
+bool r_draw_framebuffer = 0;
+std::atomic_bool stop{false};
 
 namespace vivianite {
     engine::engine() : r_ctx(&l_ctx) {
@@ -22,6 +26,8 @@ namespace vivianite {
 
         s_ctx.add_task(e_init);
 
+        r_ctx.exit_func = []() {};
+
         #ifndef DBG
         s_ctx.l_ctx->verbose = false;
         #endif
@@ -29,17 +35,22 @@ namespace vivianite {
         s_ctx.l_ctx ->verbose = true;
         #endif
 
-        s_ctx.main_loop();
+        r_ctx.draw_frame_buffer = r_draw_framebuffer;
     }
 
     void engine::init() {
         if (!r_ctx.check_status()) {
             this->status = 1;
+            s_ctx.running = false;
             return;
         }
         elapsed_time = Time().get_time();
 
-        r_ctx.initialize();
+        if (!r_ctx.initialize()) {
+            this->status = 1;
+            s_ctx.running = false;
+            return;
+        }
         i_ctx.initialize();
         a_ctx.initialize();
 
@@ -304,9 +315,10 @@ namespace vivianite {
             l_ctx.log(l_ctx.ERROR, "Shutdown: GLFW window close");
         }
 
-        if (i_ctx.get_action("exit") || r_ctx.shutdown) {
+        if (i_ctx.get_action("exit") || r_ctx.shutdown || stop.load()) {
             this->s_ctx.running = false;
             r_ctx.exit();
+            a_ctx.shutdown();
         }
 
         frame_count++;
@@ -328,12 +340,54 @@ namespace vivianite {
     }
 };
 
+std::unique_ptr<vivianite::engine> engine = nullptr;
 
-int main() {
-    elapsed_time = vivianite::Time().get_time();
-    start_time = vivianite::Time().get_time();
+namespace {
+    std::thread engine_thread;
+    std::atomic_bool engine_running{false};
 
-    vivianite::engine ctx;
+    void prepare_engine(bool draw_framebuffer) {
+        stop.store(false);
+        elapsed_time = vivianite::Time().get_time();
+        start_time = vivianite::Time().get_time();
+        r_draw_framebuffer = draw_framebuffer;
+        engine = std::make_unique<vivianite::engine>();
+    }
+}
 
-    return ctx.status;
+int start_engine(bool draw_framebuffer) {
+    prepare_engine(draw_framebuffer);
+
+    engine->s_ctx.main_loop();
+    int status = engine->status;
+    engine.reset();
+    stop.store(true);
+    return status;
+}
+
+bool start_engine_async(bool draw_framebuffer) {
+    if (engine_thread.joinable()) {
+        if (engine_running.load())
+            return false;
+        engine_thread.join();
+        engine.reset();
+    }
+
+    prepare_engine(draw_framebuffer);
+    engine_running.store(true);
+    engine_thread = std::thread([]() {
+        engine->s_ctx.main_loop();
+        engine.reset();
+        stop.store(true);
+        engine_running.store(false);
+    });
+    return true;
+}
+
+void stop_engine() {
+    stop.store(true);
+    if (engine_thread.joinable())
+        engine_thread.join();
+    engine_running.store(false);
+    engine.reset();
 }

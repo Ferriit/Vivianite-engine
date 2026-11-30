@@ -6,7 +6,9 @@
 #include <cstdio>
 #include <string>
 
+#ifndef EDITOR
 #include "../external/glad/include/glad/gl.h"
+#endif
 #include <GL/gl.h>
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
@@ -599,6 +601,8 @@ namespace vivianite {
             std::vector<std::string> get_output_devices();
             AudioSource update_source(AudioSource templ);
 
+            void shutdown();
+
             void play_sound(AudioSource src, Sound snd);
             void stop_sound(AudioSource src);
             void pause_sound(AudioSource src);
@@ -745,5 +749,7 @@ namespace vivianite {
             void key_callback(GLFWwindow* window, int key, int scancode, int action, int mods);
     };
 }
+
+extern std::unique_ptr<vivianite::engine> engine;
 
 #include "modules.hpp"

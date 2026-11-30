@@ -8,10 +8,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 option(ENABLE_LTO "Enable link-time optimization" OFF)
 
-# ============================================================
 # Platform
-# ============================================================
-
 if(WIN32)
     message(STATUS "Configuring Vivianite for Windows")
 elseif(UNIX AND NOT APPLE)
@@ -22,10 +19,7 @@ else()
     message(FATAL_ERROR "Unsupported platform")
 endif()
 
-# ============================================================
 # LTO
-# ============================================================
-
 if(ENABLE_LTO)
     include(CheckIPOSupported)
 
@@ -42,27 +36,21 @@ if(ENABLE_LTO)
     endif()
 endif()
 
-# ============================================================
 # GLFW
-# ============================================================
-
 set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
 set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
 
 if(UNIX AND NOT APPLE)
-
     set(GLFW_MISSING_DEPENDENCIES "")
 
     find_package(PkgConfig QUIET)
 
     if(NOT PKG_CONFIG_FOUND)
-
         list(APPEND GLFW_MISSING_DEPENDENCIES "pkg-config")
 
     else()
-
         pkg_check_modules(X11 x11)
         pkg_check_modules(XRANDR xrandr)
         pkg_check_modules(XINERAMA xinerama)
@@ -72,7 +60,6 @@ if(UNIX AND NOT APPLE)
         pkg_check_modules(XKBCOMMON xkbcommon)
 
     endif()
-
     include(CheckLibraryExists)
 
     check_library_exists(GL GLX "" HAVE_OPENGL)
@@ -106,7 +93,6 @@ if(UNIX AND NOT APPLE)
     endif()
 
     if(GLFW_MISSING_DEPENDENCIES)
-
         message(STATUS "")
         message(STATUS "Missing GLFW build dependencies:")
         message(STATUS "--------------------------------")
@@ -136,16 +122,16 @@ if(UNIX AND NOT APPLE)
         )
 
     endif()
+endif()
 
+if(BUILD_EDITOR)
+    set(GLFW_BUILD_WAYLAND OFF CACHE BOOL "" FORCE)
 endif()
 
 add_subdirectory(external/glfw)
 add_subdirectory(external/freetype EXCLUDE_FROM_ALL)
 
-# ============================================================
 # GLAD
-# ============================================================
-
 add_library(glad STATIC
     external/glad/src/gl.c
 )
@@ -154,27 +140,19 @@ target_include_directories(glad PUBLIC
     external/glad/include
 )
 
-# ============================================================
 # GLM
-# ============================================================
-
 add_library(glm INTERFACE)
 
 target_include_directories(glm INTERFACE
     external/glm
 )
 
-
-# ============================================================
 # OpenGL
-# ============================================================
-
 find_package(OpenGL REQUIRED)
 
-
 if(UNIX AND NOT APPLE)
-
     find_package(PkgConfig REQUIRED)
+
     set(SDL_SHARED OFF CACHE BOOL "" FORCE)
     set(SDL_STATIC ON CACHE BOOL "" FORCE)
     set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
@@ -191,8 +169,8 @@ if(UNIX AND NOT APPLE)
     )
 
 elseif(WIN32)
-
     find_package(PkgConfig REQUIRED)
+
     set(SDL_SHARED OFF CACHE BOOL "" FORCE)
     set(SDL_STATIC ON CACHE BOOL "" FORCE)
     set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
@@ -221,19 +199,13 @@ elseif(WIN32)
             "Windows PKG_CONFIG_PATH: $ENV{PKG_CONFIG_PATH}"
         )
     endif()
-
 endif()
 
-# ============================================================
 # OpenAL
-# ============================================================
-
 if(WIN32)
-
     add_library(OpenAL::OpenAL SHARED IMPORTED)
 
     set_target_properties(OpenAL::OpenAL PROPERTIES
-
         IMPORTED_IMPLIB
             "${CMAKE_SOURCE_DIR}/external/openal/libOpenAL32.a"
 
@@ -245,21 +217,19 @@ if(WIN32)
     )
 
 else()
-
     find_package(OpenAL REQUIRED)
 
 endif()
 
-# ============================================================
 # Shared engine
-# ============================================================
 
 file(GLOB_RECURSE ENGINE_SOURCES
+    CONFIGURE_DEPENDS
     src/runtime/*.cpp
 )
 
 list(REMOVE_ITEM ENGINE_SOURCES
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/runtime/main.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/runtime/entry.cpp"
 )
 
 add_library(VivianiteEngine STATIC
@@ -278,24 +248,20 @@ target_link_libraries(VivianiteEngine PUBLIC
     OpenAL::OpenAL
 )
 
-# ============================================================
 # Runtime
-# ============================================================
-
 add_executable(VivianiteRuntime
-    src/runtime/engine.cpp
+    src/runtime/entry.cpp
 )
 
 target_link_libraries(VivianiteRuntime PRIVATE
     VivianiteEngine
 )
 
-# ============================================================
 # Editor
-# ============================================================
-
 if(BUILD_EDITOR)
-    add_executable(VivianiteEditor src/editor/main.cpp)
+    add_executable(VivianiteEditor
+        src/editor/main.cpp
+    )
 
     if(WIN32)
         add_custom_command(TARGET VivianiteEditor POST_BUILD
@@ -319,4 +285,5 @@ if(BUILD_EDITOR)
         SDL3::SDL3
         GLEW
     )
+
 endif()

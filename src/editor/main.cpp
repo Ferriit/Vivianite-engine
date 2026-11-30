@@ -4,12 +4,16 @@
 #define HIERARCHY_WIDTH 200
 #define INSPECTOR_WIDTH 200
 #define ASSET_MANAGER_HEIGHT 300
+#define PLAY_BAR_HEIGHT 50
 
 #define MIN_CONTENT_WIDTH 600
 #define MIN_CONTENT_HEIGHT 450
 
 #define MIN_WINDOW_WIDTH HIERARCHY_WIDTH + MIN_CONTENT_WIDTH + INSPECTOR_WIDTH
 #define MIN_WINDOW_HEIGHT ASSET_MANAGER_HEIGHT + MIN_CONTENT_HEIGHT
+
+bool start_engine_async(bool draw_framebuffer);
+void stop_engine();
 
 bool create_windows(mu_Context* ctx) {
     // Hierarchy
@@ -53,6 +57,7 @@ bool create_windows(mu_Context* ctx) {
         mu_end_window(ctx);
     }
 
+    // Inspector
     mu_Container* i_win = mu_get_container(ctx, "Inspector");
     if (i_win) {
         i_win->rect = mu_rect(
@@ -71,12 +76,39 @@ bool create_windows(mu_Context* ctx) {
         mu_end_window(ctx);
     }
 
+    // Play bar
+    mu_Container* p_win = mu_get_container(ctx, "Player");
+    if (p_win) {
+        p_win->rect = mu_rect(
+            HIERARCHY_WIDTH, 0,
+            width - HIERARCHY_WIDTH - INSPECTOR_WIDTH, PLAY_BAR_HEIGHT
+        );
+    }
+
+    if (mu_begin_window(ctx, "Player",
+            mu_rect(HIERARCHY_WIDTH, 0,
+                width - HIERARCHY_WIDTH - INSPECTOR_WIDTH, PLAY_BAR_HEIGHT))) {
+        mu_layout_row(ctx, 2, (int[]){
+            (width - HIERARCHY_WIDTH - INSPECTOR_WIDTH) / 2, -1
+        }, 0);
+        if (mu_button_ex(ctx, "|>", 0, 0)) {
+            if (!start_engine_async(true))
+                SDL_Log("Runtime is already running");
+        }
+        if (mu_button_ex(ctx, "||", 0, 0))
+            stop_engine();
+        mu_end_window(ctx);
+    }
+
     return true;
 }
 
 int main() {
     // Initialize SDL
-    SDL_Init(SDL_INIT_VIDEO);
+    if (!SDL_Init(SDL_INIT_VIDEO)) {
+        SDL_LogError(SDL_LOG_CATEGORY_ERROR, "Could not initialize SDL: %s\n", SDL_GetError());
+        return 1;
+    }
 
     // OpenGL 4.6 COMPAT
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 4);
@@ -93,6 +125,7 @@ int main() {
 
     if (window == nullptr) {
         SDL_LogError(SDL_LOG_CATEGORY_ERROR, "Could not create SDL3 window: %s\n", SDL_GetError());
+        SDL_Quit();
         return 1;
     }
 
@@ -103,6 +136,8 @@ int main() {
     SDL_GLContext glctx = SDL_GL_CreateContext(window);
     if (!glctx) {
         SDL_LogError(SDL_LOG_CATEGORY_ERROR, "Could not create OpenGL Context: %s\n", SDL_GetError());
+        SDL_DestroyWindow(window);
+        SDL_Quit();
         return 1;
     }
 
@@ -112,22 +147,46 @@ int main() {
         SDL_Log("glewInit failed: %s\n", glewGetErrorString(glewRes));
         SDL_GL_DestroyContext(glctx);
         SDL_DestroyWindow(window);
+        SDL_Quit();
         return 1;
     }
 
     // Initialize FreeType
-    FT_Library ft;
-    face;
+    FT_Library ft = nullptr;
+    FT_Error ft_error = FT_Init_FreeType(&ft);
+    if (ft_error) {
+        SDL_LogError(SDL_LOG_CATEGORY_ERROR, "Could not initialize FreeType: %d\n", ft_error);
+        SDL_GL_DestroyContext(glctx);
+        SDL_DestroyWindow(window);
+        SDL_Quit();
+        return 1;
+    }
 
-    FT_Init_FreeType(&ft);
-
-    FT_New_Face(
+    ft_error = FT_New_Face(
         ft,
         "external/MapleMono-NF-Regular.ttf",
         0,
         &face
     );
-    FT_Set_Pixel_Sizes(face, 0, FONT_SIZE);
+    if (ft_error) {
+        SDL_LogError(SDL_LOG_CATEGORY_ERROR, "Could not load editor font: %d\n", ft_error);
+        FT_Done_FreeType(ft);
+        SDL_GL_DestroyContext(glctx);
+        SDL_DestroyWindow(window);
+        SDL_Quit();
+        return 1;
+    }
+
+    ft_error = FT_Set_Pixel_Sizes(face, 0, FONT_SIZE);
+    if (ft_error) {
+        SDL_LogError(SDL_LOG_CATEGORY_ERROR, "Could not set editor font size: %d\n", ft_error);
+        FT_Done_Face(face);
+        FT_Done_FreeType(ft);
+        SDL_GL_DestroyContext(glctx);
+        SDL_DestroyWindow(window);
+        SDL_Quit();
+        return 1;
+    }
 
     // Initialize MicroUI
     mu_init(&ctx);
@@ -209,7 +268,7 @@ int main() {
 
         mu_end(&ctx);
         glClear(GL_COLOR_BUFFER_BIT);
-        // Scissors for clipping
+
         glEnable(GL_SCISSOR_TEST);
         render(&ctx);
 
@@ -217,8 +276,11 @@ int main() {
     }
     SDL_StopTextInput(window);
 
+    stop_engine();
+    FT_Done_Face(face);
+    FT_Done_FreeType(ft);
+    SDL_GL_DestroyContext(glctx);
     SDL_DestroyWindow(window);
     SDL_Quit();
     return 0;
 }
-

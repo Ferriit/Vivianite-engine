@@ -1,4 +1,5 @@
 #pragma once
+#define EDITOR
 
 #include <cstring>
 

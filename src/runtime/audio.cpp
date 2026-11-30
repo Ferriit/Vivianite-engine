@@ -78,6 +78,21 @@ namespace vivianite {
 
         return templ;
     }
+    void Audio::shutdown() {
+        l_ctx->log(Logging::INFO, "Shutting down Audio system");
+
+        alcMakeContextCurrent(nullptr);
+
+        if (ctx) {
+            alcDestroyContext(ctx);
+            ctx = nullptr;
+        }
+
+        if (device) {
+            alcCloseDevice(device);
+            device = nullptr;
+        }
+    }
 
     void Audio::play_sound(AudioSource src, Sound snd) {
         alSourcei(src.source, AL_BUFFER, snd);
