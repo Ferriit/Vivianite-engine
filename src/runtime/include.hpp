@@ -514,6 +514,8 @@ namespace vivianite {
 
         class Scheduler {
             private:
+                std::mutex tasks_mutex;
+
                 std::vector<Task> tasks;
             
             public:
@@ -528,6 +530,8 @@ namespace vivianite {
                 void main_loop();
 
                 void thread_loop();
+
+                std::function<void()> get_next_task(bool multi_threaded);
         };
     };
 

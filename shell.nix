@@ -9,20 +9,33 @@ pkgs.mkShell {
     pkgs.gdb
 
     pkgs.libffi
+    pkgs.glew
     pkgs.libGL
-    pkgs.openal
     pkgs.gtkmm4
+    pkgs.openal
 
     pkgs.mesa-demos
 
+    # X11 core
     pkgs.xorg.libX11
+    pkgs.xorg.libXext
+
+    # X11 extensions
     pkgs.xorg.libXrandr
     pkgs.xorg.libXinerama
     pkgs.xorg.libXcursor
     pkgs.xorg.libXi
     pkgs.xorg.libXxf86vm
-    pkgs.xorg.libXext
     pkgs.xorg.libXrender
+    pkgs.xorg.libXfixes
+    pkgs.xorg.libXScrnSaver
+    pkgs.xorg.libXtst
+
+    # Other X11 dependencies
+    pkgs.xorg.libXcomposite
+    pkgs.xorg.libXdamage
+    pkgs.xorg.libXau
+    pkgs.xorg.libxcb
 
     pkgs.wayland
     pkgs.wayland-scanner

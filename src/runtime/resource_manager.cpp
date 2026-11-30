@@ -16,16 +16,9 @@ namespace vivianite {
             return false;
         }
 
-        std::vector<float> x_list;
-        std::vector<float> y_list;
-        std::vector<float> z_list;
-
-        std::vector<float> nx_list;
-        std::vector<float> ny_list;
-        std::vector<float> nz_list;
-
-        std::vector<float> u_list;
-        std::vector<float> v_list;
+        std::vector<float> x_list, y_list, z_list;
+        std::vector<float> nx_list, ny_list, nz_list;
+        std::vector<float> u_list, v_list;
 
         struct Face {
             std::array<int, 3> vertex;
@@ -34,7 +27,6 @@ namespace vivianite {
         };
 
         std::vector<Face> faces;
-
         std::string line;
 
         while (std::getline(file, line)) {
@@ -42,24 +34,34 @@ namespace vivianite {
                 std::stringstream ss(line.substr(2));
 
                 float x, y, z;
-                ss >> x >> y >> z;
+                if (!(ss >> x >> y >> z))
+                    return false;
 
                 x_list.push_back(x);
                 y_list.push_back(y);
                 z_list.push_back(z);
             }
-
             else if (line.rfind("vn ", 0) == 0) {
                 std::stringstream ss(line.substr(3));
 
                 float nx, ny, nz;
-                ss >> nx >> ny >> nz;
+                if (!(ss >> nx >> ny >> nz))
+                    return false;
 
                 nx_list.push_back(nx);
                 ny_list.push_back(ny);
                 nz_list.push_back(nz);
             }
+            else if (line.rfind("vt ", 0) == 0) {
+                std::stringstream ss(line.substr(3));
 
+                float u, v;
+                if (!(ss >> u >> v))
+                    return false;
+
+                u_list.push_back(u);
+                v_list.push_back(v);
+            }
             else if (line.rfind("f ", 0) == 0) {
                 std::stringstream ss(line.substr(2));
 
@@ -67,53 +69,39 @@ namespace vivianite {
 
                 for (int i = 0; i < 3; i++) {
                     std::string token;
-                    ss >> token;
 
-                    int vi = face.vertex[i];
-                    int ni = face.normal[i];
-                    int ti = face.UV[i];
-
-                    if (vi < 0 || vi >= (int)x_list.size()) {
-                        Logging().log(Logging::ERROR, "Invalid vertex index {}", vi);
+                    if (!(ss >> token))
                         return false;
-                    }
-
-                    if (ni < 0 || ni >= (int)nx_list.size()) {
-                        Logging().log(Logging::ERROR, "Invalid normal index {}", ni);
-                        return false;
-                    }
-
-                    if (ti < 0 || ti >= (int)u_list.size()) {
-                        Logging().log(Logging::ERROR, "Invalid UV index {}", ti);
-                        return false;
-                    }
 
                     size_t s1 = token.find('/');
                     size_t s2 = token.find('/', s1 + 1);
 
-                    face.vertex[i] = std::stoi(
-                        token.substr(0, s1)
-                    ) - 1;
+                    if (s1 == std::string::npos ||
+                        s2 == std::string::npos)
+                        return false;
 
-                    face.UV[i] = std::stoi(
-                        token.substr(s1 + 1, s2 - s1 - 1)
-                    ) - 1;
+                    try {
+                        face.vertex[i] = std::stoi(token.substr(0, s1)) - 1;
+                        face.UV[i] = std::stoi(token.substr(s1 + 1, s2 - s1 - 1)) - 1;
+                        face.normal[i] = std::stoi(token.substr(s2 + 1)) - 1;
+                    }
+                    catch (...) {
+                        return false;
+                    }
 
-                    face.normal[i] = std::stoi(
-                        token.substr(s2 + 1)
-                    ) - 1;
+                    int vi = face.vertex[i];
+                    int ti = face.UV[i];
+                    int ni = face.normal[i];
+
+                    if (vi < 0 || vi >= (int)x_list.size() ||
+                        ti < 0 || ti >= (int)u_list.size() ||
+                        ni < 0 || ni >= (int)nx_list.size()) {
+                        Logging().log(Logging::ERROR, "Invalid OBJ face index");
+                        return false;
+                    }
                 }
 
                 faces.push_back(face);
-            }
-            else if (line.rfind("vt ", 0) == 0) {
-                std::stringstream ss(line.substr(3));
-
-                float u, v;
-                ss >> u >> v;
-
-                u_list.push_back(u);
-                v_list.push_back(v);
             }
         }
 
@@ -148,7 +136,6 @@ namespace vivianite {
 
         for (const Face& face : faces) {
             for (int i = 0; i < 3; i++) {
-
                 int vi = face.vertex[i];
                 int ni = face.normal[i];
                 int ti = face.UV[i];
@@ -165,28 +152,24 @@ namespace vivianite {
                 y -= cy;
                 z -= cz;
 
-                // Position
                 vertices.push_back(x);
                 vertices.push_back(y);
                 vertices.push_back(z);
 
-                // Color
                 vertices.push_back(r);
                 vertices.push_back(g);
                 vertices.push_back(b);
 
-                // Normal
                 vertices.push_back(nx_list[ni]);
                 vertices.push_back(ny_list[ni]);
                 vertices.push_back(nz_list[ni]);
 
-                // UV
                 vertices.push_back(u_list[ti]);
                 vertices.push_back(v_list[ti]);
             }
         }
 
-        objects[ID] = std::tuple(true, 
+        objects[ID] = std::tuple(true,
             std::static_pointer_cast<void>(
                 std::make_shared<mesh>(
                     std::move(vertices),
@@ -200,6 +183,7 @@ namespace vivianite {
         return true;
     }
 
+
     bool ResourceManager::tex_load_obj(ResourceID ID) {
         if (is_loaded(ID))
             return true;
@@ -210,39 +194,61 @@ namespace vivianite {
 
         int width, height, channels;
         stbi_set_flip_vertically_on_load(true);
-        unsigned char* data = stbi_load(path.c_str(), &width, &height, &channels, 0);
 
-        if (!data)
+        unsigned char* data = stbi_load(
+            path.c_str(), &width, &height, &channels, 0
+        );
+
+        if (!data || width <= 0 || height <= 0 ||
+            channels < 1 || channels > 4) {
+            stbi_image_free(data);
             return false;
+        }
+
+        Texture tex_template =
+            *std::reinterpret_pointer_cast<Texture>(this->data[ID]);
+
+        GLenum format;
+        GLenum internal_format;
+
+        switch (channels) {
+            case 1:
+                format = GL_RED;
+                internal_format = GL_R8;
+                break;
+            case 2:
+                format = GL_RG;
+                internal_format = GL_RG8;
+                break;
+            case 3:
+                format = GL_RGB;
+                internal_format = GL_RGB8;
+                break;
+            case 4:
+                format = GL_RGBA;
+                internal_format = GL_RGBA8;
+                break;
+            default:
+                stbi_image_free(data);
+                return false;
+        }
 
         GLuint texture;
         glGenTextures(1, &texture);
-        glBindTexture(GL_TEXTURE_2D, texture);
 
-        Texture tex_template = *std::reinterpret_pointer_cast<Texture>(this->data[ID]);
+        if (!texture) {
+            stbi_image_free(data);
+            return false;
+        }
+
+        glBindTexture(GL_TEXTURE_2D, texture);
 
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, tex_template.wraping);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, tex_template.wraping);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, tex_template.min_filtering);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, tex_template.mag_filtering);
 
-        GLenum format = GL_RGB;
-
-        switch (channels) {
-            case 1: format = GL_RED; break;
-            case 2: format = GL_RG; break;
-            case 3: format = GL_RGB; break;
-            case 4: format = GL_RGBA; break;
-        }
-
-        GLenum internal_format = GL_RGB8;
-
-        switch (channels) {
-            case 1: internal_format = GL_R8; break;
-            case 2: internal_format = GL_RG8; break;
-            case 3: internal_format = GL_RGB8; break;
-            case 4: internal_format = GL_RGBA8; break;
-        }
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 
         glTexImage2D(
             GL_TEXTURE_2D,
@@ -255,6 +261,8 @@ namespace vivianite {
             GL_UNSIGNED_BYTE,
             data
         );
+
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
 
         glGenerateMipmap(GL_TEXTURE_2D);
         glBindTexture(GL_TEXTURE_2D, 0);
