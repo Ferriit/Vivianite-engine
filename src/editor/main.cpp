@@ -1,5 +1,8 @@
 #include "main.hpp"
 #include <iostream>
+#include <sstream>
+#include <atomic>
+#include <thread>
 
 #define HIERARCHY_WIDTH 200
 #define INSPECTOR_WIDTH 200
@@ -10,10 +13,18 @@
 #define MIN_CONTENT_HEIGHT 450
 
 #define MIN_WINDOW_WIDTH HIERARCHY_WIDTH + MIN_CONTENT_WIDTH + INSPECTOR_WIDTH
-#define MIN_WINDOW_HEIGHT ASSET_MANAGER_HEIGHT + MIN_CONTENT_HEIGHT
+#define MIN_WINDOW_HEIGHT ASSET_MANAGER_HEIGHT + MIN_CONTENT_HEIGHT + PLAY_BAR_HEIGHT
+
+extern std::atomic_bool stop;
 
 bool start_engine_async(bool draw_framebuffer);
 void stop_engine();
+
+std::string console_text = "";
+
+std::ostringstream output;
+std::streambuf* old_buf = nullptr;
+std::thread console_thread;
 
 bool create_windows(mu_Context* ctx) {
     // Hierarchy
@@ -92,11 +103,50 @@ bool create_windows(mu_Context* ctx) {
             (width - HIERARCHY_WIDTH - INSPECTOR_WIDTH) / 2, -1
         }, 0);
         if (mu_button_ex(ctx, "|>", 0, 0)) {
-            if (!start_engine_async(true))
+            if (!start_engine_async(true)) {
                 SDL_Log("Runtime is already running");
+            } else {
+                output.str("");
+                output.clear();
+
+                old_buf = std::cout.rdbuf(output.rdbuf());
+
+                console_thread = std::thread([]() {
+                    while (!stop.load()) {
+                        console_text = output.str();
+                        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+                    }
+
+                    console_text = output.str();
+
+                    std::cout.rdbuf(old_buf);
+                    old_buf = nullptr;
+                });
+            }
         }
-        if (mu_button_ex(ctx, "||", 0, 0))
+        if (mu_button_ex(ctx, "||", 0, 0)) {
             stop_engine();
+
+        }
+
+        mu_end_window(ctx);
+    }
+
+    mu_Container* c_win = mu_get_container(ctx, "Console");
+    if (c_win) {
+        c_win->rect = mu_rect(
+            HIERARCHY_WIDTH,
+            PLAY_BAR_HEIGHT,
+            width - HIERARCHY_WIDTH - INSPECTOR_WIDTH,
+            height - PLAY_BAR_HEIGHT - ASSET_MANAGER_HEIGHT
+        );
+    }
+    if (mu_begin_window(ctx, "Console",
+            mu_rect(HIERARCHY_WIDTH, PLAY_BAR_HEIGHT,
+                width - HIERARCHY_WIDTH - INSPECTOR_WIDTH, height - PLAY_BAR_HEIGHT - ASSET_MANAGER_HEIGHT))) {
+        mu_layout_row(ctx, 1, (int[]) { -1 }, 0);
+        mu_text(ctx, console_text.c_str());
+
         mu_end_window(ctx);
     }
 
@@ -223,6 +273,8 @@ int main() {
     SDL_StartTextInput(window);
 
     while (running) {
+        if (console_thread.joinable() && stop.load())
+            console_thread.join();
         while (SDL_PollEvent(&event)) {
             switch (event.type) {
                 case SDL_EVENT_QUIT: {
