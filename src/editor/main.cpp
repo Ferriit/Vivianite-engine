@@ -9,6 +9,7 @@
 #define INSPECTOR_WIDTH 200
 #define ASSET_MANAGER_HEIGHT 300
 #define PLAY_BAR_HEIGHT 55
+#define PLAY_BAR_BUTTON_WIDTH 35
 
 #define MIN_CONTENT_WIDTH 600
 #define MIN_CONTENT_HEIGHT 450
@@ -100,10 +101,12 @@ bool create_windows(mu_Context* ctx) {
     if (mu_begin_window(ctx, "Player",
             mu_rect(HIERARCHY_WIDTH, 0,
                 width - HIERARCHY_WIDTH - INSPECTOR_WIDTH, PLAY_BAR_HEIGHT))) {
-        mu_layout_row(ctx, 2, (int[]){
-            (width - HIERARCHY_WIDTH - INSPECTOR_WIDTH) / 2, -1
+        mu_layout_row(ctx, 4, (int[]){
+            (width - HIERARCHY_WIDTH - INSPECTOR_WIDTH) / 2 - PLAY_BAR_BUTTON_WIDTH, 
+            PLAY_BAR_BUTTON_WIDTH, PLAY_BAR_BUTTON_WIDTH, -1
         }, 0);
-        if (mu_button_ex(ctx, "|>", 0, 0)) {
+        mu_layout_next(ctx);
+        if (mu_button_ex(ctx, ">", 0, MU_OPT_ALIGNCENTER)) {
             if (!start_engine_async(true)) {
                 SDL_Log("Runtime is already running");
             } else {
@@ -125,7 +128,7 @@ bool create_windows(mu_Context* ctx) {
                 });
             }
         }
-        if (mu_button_ex(ctx, "||", 0, 0)) {
+        if (mu_button_ex(ctx, "| |", 0, MU_OPT_ALIGNCENTER)) {
             stop_engine();
 
         }
