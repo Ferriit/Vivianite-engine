@@ -269,6 +269,13 @@ if(BUILD_EDITOR)
             "${CMAKE_BINARY_DIR}/glew/lib/glew32.dll"
             "$<TARGET_FILE_DIR:VivianiteEditor>"
         )
+    else()
+        find_package(PkgConfig REQUIRED)
+        pkg_check_modules(FONTCONFIG REQUIRED IMPORTED_TARGET fontconfig)
+
+        target_link_libraries(VivianiteEditor PRIVATE
+            PkgConfig::FONTCONFIG
+        )
     endif()
 
     target_include_directories(VivianiteEditor PRIVATE

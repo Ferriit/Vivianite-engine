@@ -1,3 +1,4 @@
+#include "font_resolve.hpp"
 #include "main.hpp"
 #include <iostream>
 #include <sstream>
@@ -7,7 +8,7 @@
 #define HIERARCHY_WIDTH 200
 #define INSPECTOR_WIDTH 200
 #define ASSET_MANAGER_HEIGHT 300
-#define PLAY_BAR_HEIGHT 50
+#define PLAY_BAR_HEIGHT 55
 
 #define MIN_CONTENT_WIDTH 600
 #define MIN_CONTENT_HEIGHT 450
@@ -216,12 +217,25 @@ int main() {
         return 1;
     }
 
+    char *font_path = get_default_font_path();
+
+    if (!font_path) {
+        SDL_Log("Could not find system font");
+        SDL_GL_DestroyContext(glctx);
+        SDL_DestroyWindow(window);
+        SDL_Quit();
+        return 1;
+    }
+
     ft_error = FT_New_Face(
         ft,
-        "external/MapleMono-NF-Regular.ttf",
+        font_path,
         0,
         &face
     );
+
+    free(font_path);
+
     if (ft_error) {
         SDL_LogError(SDL_LOG_CATEGORY_ERROR, "Could not load editor font: %d\n", ft_error);
         FT_Done_FreeType(ft);
