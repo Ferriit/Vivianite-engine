@@ -45,6 +45,10 @@ windows_release: glad glew_windows
 	cp /usr/x86_64-w64-mingw32/bin/libgcc_s_seh-1.dll build-windows/
 	cp /usr/x86_64-w64-mingw32/bin/libwinpthread-1.dll build-windows/
 	cp external/openal/soft_oal.dll build-windows/
+	mkdir -p build-windows/engine
+	cp -r assets/ build-windows/engine/
+	cp build-windows/*.dll build-windows/*.exe build-windows/engine/
+	7z a build-windows/engine.7z build-windows/engine
 
 all_release: release windows_release
 
