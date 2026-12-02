@@ -1,9 +1,14 @@
 #include "font_resolve.hpp"
 #include "main.hpp"
+#include "process.hpp"
+#include "executable.hpp"
+
 #include <iostream>
 #include <sstream>
-#include <atomic>
 #include <thread>
+#include <cstdlib>
+#include <thread>
+#include <mutex>
 
 #define HIERARCHY_WIDTH 200
 #define INSPECTOR_WIDTH 200
@@ -17,16 +22,50 @@
 #define MIN_WINDOW_WIDTH HIERARCHY_WIDTH + MIN_CONTENT_WIDTH + INSPECTOR_WIDTH
 #define MIN_WINDOW_HEIGHT ASSET_MANAGER_HEIGHT + MIN_CONTENT_HEIGHT + PLAY_BAR_HEIGHT
 
-extern std::atomic_bool stop;
-
-bool start_engine_async(bool draw_framebuffer);
-void stop_engine();
+#ifdef _WIN32
+#define RUNTIME_FILE_NAME "VivianiteRuntime.exe"
+#define RUNTIME_EXEC_COMMAND ".\\" RUNTIME_FILE_NAME
+#else
+#define RUNTIME_FILE_NAME "VivianiteRuntime"
+#define RUNTIME_EXEC_COMMAND "./" RUNTIME_FILE_NAME
+#endif
 
 std::string console_text = "";
 
 std::ostringstream output;
 std::streambuf* old_buf = nullptr;
-std::thread console_thread;
+
+std::thread engine_thread;
+std::mutex console_mutex;
+
+bool start_engine_async() {
+    if (engine_thread.joinable())
+        return false;
+
+    engine_thread = std::thread([]() {
+        int result = Process::execute(
+            Process::get_runtime_path().string(),
+            {},
+            [](const std::string& output) {
+                std::lock_guard<std::mutex> lock(console_mutex);
+                console_text += output;
+            }
+        );
+
+        std::lock_guard<std::mutex> lock(console_mutex);
+
+        console_text += "Engine exited with code: ";
+        console_text += std::to_string(result);
+        console_text += '\n';
+    });
+
+    return true;
+}
+
+void stop_engine() {
+    if (engine_thread.joinable())
+        engine_thread.join();
+}
 
 bool create_windows(mu_Context* ctx) {
     // Hierarchy
@@ -107,30 +146,12 @@ bool create_windows(mu_Context* ctx) {
         }, 0);
         mu_layout_next(ctx);
         if (mu_button_ex(ctx, ">", 0, MU_OPT_ALIGNCENTER)) {
-            if (!start_engine_async(true)) {
+            if (!start_engine_async()) {
                 SDL_Log("Runtime is already running");
-            } else {
-                output.str("");
-                output.clear();
-
-                old_buf = std::cout.rdbuf(output.rdbuf());
-
-                console_thread = std::thread([]() {
-                    while (!stop.load()) {
-                        console_text = output.str();
-                        std::this_thread::sleep_for(std::chrono::milliseconds(100));
-                    }
-
-                    console_text = output.str();
-
-                    std::cout.rdbuf(old_buf);
-                    old_buf = nullptr;
-                });
             }
         }
         if (mu_button_ex(ctx, "| |", 0, MU_OPT_ALIGNCENTER)) {
             stop_engine();
-
         }
 
         mu_end_window(ctx);
@@ -294,8 +315,6 @@ int main() {
     SDL_StartTextInput(window);
 
     while (running) {
-        if (console_thread.joinable() && stop.load())
-            console_thread.join();
         while (SDL_PollEvent(&event)) {
             switch (event.type) {
                 case SDL_EVENT_QUIT: {
