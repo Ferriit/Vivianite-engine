@@ -27,9 +27,7 @@ void main() {
     frag_pos = world_pos.xyz;
 
     vertex_normal = normalize(mat3(transpose(inverse(model))) * normal);
-
     vertex_color = color;
-
     vertex_UV = UV;
 
     gl_Position = projection * view * world_pos;
