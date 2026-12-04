@@ -288,9 +288,9 @@ if(BUILD_EDITOR)
 
     target_link_libraries(VivianiteEditor PRIVATE
         freetype
-        OpenGL::GL
         SDL3::SDL3
         GLEW
+        OpenGL::GL
     )
 
 endif()

@@ -273,7 +273,10 @@ namespace vivianite {
         rot = glm::rotate(rot, r_ctx.camera_rot.z, glm::vec3(0,0,1));
 
         glm::vec3 forward = glm::normalize(glm::vec3(rot * glm::vec4(0, 0, -1, 0)));
-        glm::vec3 right = glm::normalize(glm::vec3(rot * glm::vec4(1, 0, 0, 0)));
+        glm::vec3 right = glm::normalize(glm::cross(
+            forward,
+            glm::vec3(0, 1, 0)
+        ));
         glm::vec3 up = glm::vec3(0, 1, 0);
         glm::vec3 down = -up;
 
