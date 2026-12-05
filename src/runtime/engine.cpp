@@ -126,13 +126,13 @@ namespace vivianite {
 
         r_ctx.engine_ctx = this;
         
-        Scheduler::Task input_loop_tks = (Scheduler::Task) {
+        Scheduler::Task input_loop_tsk = (Scheduler::Task) {
             .run_type=Scheduler::Task::EVERY_FRAME,
             .callback=[this]() {
                 i_ctx.update();
             },
         };
-        this->s_ctx.add_task(input_loop_tks);
+        this->s_ctx.add_task(input_loop_tsk);
 
         Scheduler::Task main_loop_tsk = (Scheduler::Task) {
             .run_type=Scheduler::Task::EVERY_FRAME,
@@ -142,7 +142,7 @@ namespace vivianite {
         };
         this->s_ctx.add_task(main_loop_tsk);
 
-        Scheduler::Task fixed_loop_tks = (Scheduler::Task) {
+        Scheduler::Task fixed_loop_tsk = (Scheduler::Task) {
             .run_type = Scheduler::Task::INTERVAL,
             .interval=20,
             .multi_threaded=true,
@@ -150,7 +150,7 @@ namespace vivianite {
                 this->fixed_update();
             },
         };
-        this->s_ctx.add_task(fixed_loop_tks);
+        this->s_ctx.add_task(fixed_loop_tsk);
 
         r_ctx.run();
     }
@@ -387,4 +387,8 @@ void stop_engine() {
         engine_thread.join();
     engine_running.store(false);
     engine.reset();
+}
+
+vivianite::Input* vivianite::get_input_ptr() {
+    return &::engine->i_ctx;
 }

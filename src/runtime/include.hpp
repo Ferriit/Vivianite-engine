@@ -47,6 +47,8 @@
 #define VIVIANITE_VSYNC_FALSE 0
 #define VIVIANITE_VSYNC_HALF 2
 
+#define VIVIANITE_STANDARD_INPUT InputMethod::Keyboard
+
 #define MAX_LIGHTS_PER_TILE 64
 
 namespace vivianite {
@@ -221,6 +223,11 @@ namespace vivianite {
 
         K_unknown = M_8 + 1,
         K_none
+    };
+
+    enum InputMethod {
+        Keyboard,
+        Controller
     };
 
     enum KeyAction {
@@ -561,6 +568,8 @@ namespace vivianite {
             double rel_mouse_scroll_y = 0.0;
 
         public:
+            InputMethod input_method = VIVIANITE_STANDARD_INPUT;
+
             std::vector<std::function<void(KeyEvent)>> key_callbacks;
             std::array<bool, KeyType::K_none + 1> keys{};
             std::array<float, KeyType::C_right_trigger - KeyType::C_left_x + 1> analog_axes{};
@@ -752,6 +761,7 @@ namespace vivianite {
         private:
             void key_callback(GLFWwindow* window, int key, int scancode, int action, int mods);
     };
+    vivianite::Input* get_input_ptr();
 }
 
 extern std::unique_ptr<vivianite::engine> engine;

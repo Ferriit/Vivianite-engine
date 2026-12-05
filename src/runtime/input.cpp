@@ -17,6 +17,8 @@ namespace vivianite {
         vivianite::renderer* r_ctx = (renderer*)glfwGetWindowUserPointer(window);
         Input* i_ctx = r_ctx->i_ctx;
 
+        i_ctx->input_method = InputMethod::Keyboard;
+
         KeyEvent event {
             .key = i_ctx->glfw_to_keytype(key),
             .action =
@@ -37,6 +39,8 @@ namespace vivianite {
         vivianite::renderer* r_ctx = (renderer*)glfwGetWindowUserPointer(window);
         Input* i_ctx = r_ctx->i_ctx;
 
+        i_ctx->input_method = InputMethod::Keyboard;
+
         i_ctx->rel_mouse_scroll_x = xoffset;
         i_ctx->rel_mouse_scroll_y = yoffset;
 
@@ -48,6 +52,7 @@ namespace vivianite {
         vivianite::renderer* r_ctx = (renderer*)glfwGetWindowUserPointer(window);
         Input* i_ctx = r_ctx->i_ctx;
 
+        i_ctx->input_method = InputMethod::Keyboard;
         i_ctx->keys[i_ctx->glfw_to_keytype_mouse(button)] = action != GLFW_RELEASE;
     }
 
@@ -68,6 +73,8 @@ namespace vivianite {
                 GLFWgamepadstate state;
 
                 if (glfwGetGamepadState(keytype_to_glfw_joystick((KeyType)i), &state)) {
+                    input_method = InputMethod::Controller;
+
                     for (int j = KeyType::C_a; j < C_dpad_left + 1; j++) {
                         int button = keytype_to_glfw_gamepad_button((KeyType)j);
 
