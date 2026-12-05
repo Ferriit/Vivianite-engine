@@ -43,9 +43,9 @@
 #include "../external/dr_libs/dr_mp3.h"
 #include "../../assets/definitions/types.hpp"
 
-#define VIVIANITE_VSYNC_TRUE 1
+#define VIVIANITE_VSYNC_TRUE  1
 #define VIVIANITE_VSYNC_FALSE 0
-#define VIVIANITE_VSYNC_HALF 2
+#define VIVIANITE_VSYNC_HALF  2
 
 #define VIVIANITE_STANDARD_INPUT InputMethod::Keyboard
 
